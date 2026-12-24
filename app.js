@@ -1,6 +1,9 @@
 (() => {
   const LETTERS = ["A", "B", "C", "D"];
   const STORAGE_KEY = "vit_toan10_progress_v1";
+  const STUDENT_KEY = "vit_toan10_student_v1";
+  // Dán URL Google Apps Script Web App của bạn vào đây để tự động gửi điểm về Google Sheet:
+  const SHEET_WEBHOOK_URL = "";
   const DATA = window.TOAN10_DATA || {};
 
   let activeTopic = "all";
@@ -309,12 +312,42 @@
     renderPractice();
   });
 
-  // EXAM ENGINE (Công văn 7991: 12 MCQ + 2 TF + 4 SA + 3 Essay)
+  function getStudentInfo() {
+    const nameEl = document.getElementById("stu-name");
+    const clsEl = document.getElementById("stu-class");
+    const name = (nameEl && nameEl.value.trim()) || "";
+    const className = (clsEl && clsEl.value.trim()) || "";
+    return { name, className };
+  }
+
+  function loadStudentInfo() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STUDENT_KEY));
+      if (s) {
+        if (document.getElementById("stu-name")) document.getElementById("stu-name").value = s.name || "";
+        if (document.getElementById("stu-class")) document.getElementById("stu-class").value = s.className || "";
+      }
+    } catch {}
+  }
+
+  // EXAM ENGINE (12 MCQ + 2 TF + 4 SA + 3 Essay)
   function startExam(examId) {
+    const stu = getStudentInfo();
+    const errEl = document.getElementById("stu-error");
+    if (!stu.name || !stu.className) {
+      if (errEl) errEl.classList.remove("hidden");
+      const target = !stu.name ? document.getElementById("stu-name") : document.getElementById("stu-class");
+      if (target) { target.focus(); target.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      return;
+    }
+    if (errEl) errEl.classList.add("hidden");
+    localStorage.setItem(STUDENT_KEY, JSON.stringify(stu));
+
     if (timerInterval) clearInterval(timerInterval);
     const ex = (DATA.exams || []).find((e) => e.id === examId) || DATA.exams[0];
     examSession = {
       exam: ex,
+      student: stu,
       mcqs: ex.mcqIds.map((id) => prepareMcq(BY_ID.get(id), false)),
       tfs: ex.tfIds.map((id) => BY_ID.get(id)),
       sas: ex.saIds.map((id) => BY_ID.get(id)),
@@ -322,6 +355,8 @@
       mcqAns: {},
       tfAns: {},
       saAns: {},
+      startedAt: Date.now(),
+      tabSwitches: 0,
       secondsLeft: ex.minutes * 60,
       submitted: false
     };
@@ -450,6 +485,18 @@
     return 0;
   }
 
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && examSession && !examSession.submitted) {
+      examSession.tabSwitches += 1;
+    }
+  });
+
+  function formatDuration(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}p ${String(s).padStart(2, "0")}s`;
+  }
+
   function submitExam() {
     if (!examSession || examSession.submitted) return;
     examSession.submitted = true;
@@ -463,21 +510,46 @@
       p2Score += scoreTf(cnt);
     });
     examSession.sas.forEach((q, i) => { if (isShortCorrect(q, examSession.saAns[i])) p3Score += 0.5; });
-    const total7 = (p1Score + p2Score + p3Score).toFixed(2);
+    const total7 = Number((p1Score + p2Score + p3Score).toFixed(2));
+    const elapsedSeconds = Math.max(1, Math.round((Date.now() - examSession.startedAt) / 1000));
+    const stu = examSession.student || { name: "Ẩn danh", className: "-" };
+
+    const payload = {
+      name: stu.name,
+      className: stu.className,
+      examTitle: examSession.exam.title,
+      total7,
+      p1: Number(p1Score.toFixed(2)),
+      p2: Number(p2Score.toFixed(2)),
+      p3: Number(p3Score.toFixed(2)),
+      elapsedSeconds,
+      tabSwitches: examSession.tabSwitches
+    };
 
     document.getElementById("exam-workspace").classList.add("hidden");
     const res = document.getElementById("exam-result");
     res.classList.remove("hidden");
 
+    const sheetStatusText = SHEET_WEBHOOK_URL
+      ? "⏳ Đang gửi kết quả về Google Sheet..."
+      : "ℹ️ Chưa gắn URL Google Sheet (có thể copy phiếu kết quả bên cạnh)";
+
     let html = `
       <div class="result-banner">
         <div>
           <span class="hero-tag">${examSession.exam.title.toUpperCase()}</span>
-          <div class="score-big">${total7} / 7,00 điểm (Phần TN)</div>
+          <div class="score-big">${total7.toFixed(2)} / 7,00 điểm (Phần TN)</div>
           <p class="muted-sm">Phần I: <strong>${p1Score.toFixed(2)}/3,0</strong> · Phần II: <strong>${p2Score.toFixed(2)}/2,0</strong> · Phần III: <strong>${p3Score.toFixed(2)}/2,0</strong> (+ 3,0đ Phần IV Tự luận)</p>
+          <div class="monitor-pills">
+            <span class="monitor-pill">👤 ${esc(stu.name)} · Lớp ${esc(stu.className)}</span>
+            <span class="monitor-pill">⏱️ Thời gian làm: ${formatDuration(elapsedSeconds)}</span>
+            <span class="monitor-pill">👀 Rời tab: ${examSession.tabSwitches} lần</span>
+          </div>
+          <p id="sheet-sync-status" class="muted-sm" style="margin-top:8px;">${sheetStatusText}</p>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button id="btn-retake" class="btn-amber">Làm lại đề này</button>
+          <button id="btn-copy-slip" class="btn-amber">📋 Copy phiếu kết quả</button>
+          <button id="btn-retake" class="btn-white-outline">Làm lại</button>
           <button id="btn-other" class="btn-white-outline">Chọn đề khác</button>
         </div>
       </div>
@@ -546,11 +618,30 @@
       </div>`;
 
     res.innerHTML = html;
+    document.getElementById("btn-copy-slip").addEventListener("click", () => {
+      const text = `[TOÁN 10] ${stu.name} (${stu.className}) | ${examSession.exam.title} | Điểm TN: ${total7.toFixed(2)}/7.00 (P1:${p1Score.toFixed(2)}, P2:${p2Score.toFixed(2)}, P3:${p3Score.toFixed(2)}) | Làm trong: ${formatDuration(elapsedSeconds)} | Rời tab: ${examSession.tabSwitches} lần`;
+      if (navigator.clipboard) navigator.clipboard.writeText(text);
+      document.getElementById("btn-copy-slip").textContent = "✓ Đã copy phiếu";
+    });
     document.getElementById("btn-retake").addEventListener("click", () => startExam(examSession.exam.id));
     document.getElementById("btn-other").addEventListener("click", () => {
       res.classList.add("hidden");
       document.getElementById("exam-intro").classList.remove("hidden");
     });
+    if (SHEET_WEBHOOK_URL) {
+      fetch(SHEET_WEBHOOK_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      }).then(() => {
+        const st = document.getElementById("sheet-sync-status");
+        if (st) st.textContent = "✓ Đã gửi kết quả tự động về Google Sheet của Thầy/Cô!";
+      }).catch(() => {
+        const st = document.getElementById("sheet-sync-status");
+        if (st) st.textContent = "⚠️ Gửi Google Sheet thất bại — hãy bấm Copy phiếu kết quả.";
+      });
+    }
     renderMath(res);
   }
 
@@ -590,6 +681,7 @@
   });
 
   window.addEventListener("load", () => {
+    loadStudentInfo();
     updateHeaderStats();
     renderHome();
     renderGuide();

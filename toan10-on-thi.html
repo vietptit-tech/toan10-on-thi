@@ -159,6 +159,32 @@ body { margin: 0; font-family: 'Be Vietnam Pro', system-ui, sans-serif; backgrou
 .score-big { font-size: 2.2rem; font-weight: 800; color: var(--amber-dark); }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
 
+/* Student Info Form & Monitoring */
+.student-form {
+  display: grid;
+  grid-template-columns: 1fr 180px;
+  gap: 12px;
+  max-width: 560px;
+  margin: 18px auto 0;
+  text-align: left;
+}
+@media (max-width: 600px) { .student-form { grid-template-columns: 1fr; } }
+
+.form-field { display: flex; flex-direction: column; gap: 5px; }
+.form-field label { font-size: 0.82rem; font-weight: 700; color: var(--text); }
+.form-field input {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: #fcfaf5;
+  font-family: inherit;
+  font-size: 0.92rem;
+}
+.form-field input:focus { border-color: var(--amber); outline: none; background: #fff; }
+.monitor-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.monitor-pill { font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #fff; border: 1px solid #fcd34d; color: #78350f; }
+
 </style>
 </head>
 <body>
@@ -293,6 +319,17 @@ body { margin: 0; font-family: 'Be Vietnam Pro', system-ui, sans-serif; backgrou
         <span class="hero-tag">ĐỀ THI THỬ TOÁN 10 · 90 PHÚT</span>
         <h2>Phòng Thi Thử Toán 10</h2>
         <p class="muted-sm">Tự động chấm điểm Phần I, II, III (<strong>7,0 điểm</strong>) và hiển thị lời giải chi tiết Phần IV Tự luận (<strong>3,0 điểm</strong>).</p>
+        <div class="student-form">
+          <div class="form-field">
+            <label for="stu-name">Họ và tên học sinh *</label>
+            <input id="stu-name" type="text" placeholder="Ví dụ: Nguyễn Văn A" />
+          </div>
+          <div class="form-field">
+            <label for="stu-class">Lớp *</label>
+            <input id="stu-class" type="text" placeholder="Ví dụ: 10A1" />
+          </div>
+        </div>
+        <p id="stu-error" class="text-err hidden" style="margin:6px 0 0;font-size:0.86rem;">Vui lòng nhập đầy đủ Họ tên và Lớp trước khi bắt đầu làm đề.</p>
         <div id="exam-selector-grid" class="exams-cards-grid" style="margin-top:20px;text-align:left;"></div>
       </div>
 
@@ -322,6 +359,9 @@ window.TOAN10_DATA = {"guideTopics": [{"title": "1. Mệnh đề & Tập hợp",
 (() => {
   const LETTERS = ["A", "B", "C", "D"];
   const STORAGE_KEY = "vit_toan10_progress_v1";
+  const STUDENT_KEY = "vit_toan10_student_v1";
+  // Dán URL Google Apps Script Web App của bạn vào đây để tự động gửi điểm về Google Sheet:
+  const SHEET_WEBHOOK_URL = "";
   const DATA = window.TOAN10_DATA || {};
 
   let activeTopic = "all";
@@ -630,12 +670,42 @@ window.TOAN10_DATA = {"guideTopics": [{"title": "1. Mệnh đề & Tập hợp",
     renderPractice();
   });
 
-  // EXAM ENGINE (Công văn 7991: 12 MCQ + 2 TF + 4 SA + 3 Essay)
+  function getStudentInfo() {
+    const nameEl = document.getElementById("stu-name");
+    const clsEl = document.getElementById("stu-class");
+    const name = (nameEl && nameEl.value.trim()) || "";
+    const className = (clsEl && clsEl.value.trim()) || "";
+    return { name, className };
+  }
+
+  function loadStudentInfo() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STUDENT_KEY));
+      if (s) {
+        if (document.getElementById("stu-name")) document.getElementById("stu-name").value = s.name || "";
+        if (document.getElementById("stu-class")) document.getElementById("stu-class").value = s.className || "";
+      }
+    } catch {}
+  }
+
+  // EXAM ENGINE (12 MCQ + 2 TF + 4 SA + 3 Essay)
   function startExam(examId) {
+    const stu = getStudentInfo();
+    const errEl = document.getElementById("stu-error");
+    if (!stu.name || !stu.className) {
+      if (errEl) errEl.classList.remove("hidden");
+      const target = !stu.name ? document.getElementById("stu-name") : document.getElementById("stu-class");
+      if (target) { target.focus(); target.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      return;
+    }
+    if (errEl) errEl.classList.add("hidden");
+    localStorage.setItem(STUDENT_KEY, JSON.stringify(stu));
+
     if (timerInterval) clearInterval(timerInterval);
     const ex = (DATA.exams || []).find((e) => e.id === examId) || DATA.exams[0];
     examSession = {
       exam: ex,
+      student: stu,
       mcqs: ex.mcqIds.map((id) => prepareMcq(BY_ID.get(id), false)),
       tfs: ex.tfIds.map((id) => BY_ID.get(id)),
       sas: ex.saIds.map((id) => BY_ID.get(id)),
@@ -643,6 +713,8 @@ window.TOAN10_DATA = {"guideTopics": [{"title": "1. Mệnh đề & Tập hợp",
       mcqAns: {},
       tfAns: {},
       saAns: {},
+      startedAt: Date.now(),
+      tabSwitches: 0,
       secondsLeft: ex.minutes * 60,
       submitted: false
     };
@@ -771,6 +843,18 @@ window.TOAN10_DATA = {"guideTopics": [{"title": "1. Mệnh đề & Tập hợp",
     return 0;
   }
 
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && examSession && !examSession.submitted) {
+      examSession.tabSwitches += 1;
+    }
+  });
+
+  function formatDuration(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}p ${String(s).padStart(2, "0")}s`;
+  }
+
   function submitExam() {
     if (!examSession || examSession.submitted) return;
     examSession.submitted = true;
@@ -784,21 +868,46 @@ window.TOAN10_DATA = {"guideTopics": [{"title": "1. Mệnh đề & Tập hợp",
       p2Score += scoreTf(cnt);
     });
     examSession.sas.forEach((q, i) => { if (isShortCorrect(q, examSession.saAns[i])) p3Score += 0.5; });
-    const total7 = (p1Score + p2Score + p3Score).toFixed(2);
+    const total7 = Number((p1Score + p2Score + p3Score).toFixed(2));
+    const elapsedSeconds = Math.max(1, Math.round((Date.now() - examSession.startedAt) / 1000));
+    const stu = examSession.student || { name: "Ẩn danh", className: "-" };
+
+    const payload = {
+      name: stu.name,
+      className: stu.className,
+      examTitle: examSession.exam.title,
+      total7,
+      p1: Number(p1Score.toFixed(2)),
+      p2: Number(p2Score.toFixed(2)),
+      p3: Number(p3Score.toFixed(2)),
+      elapsedSeconds,
+      tabSwitches: examSession.tabSwitches
+    };
 
     document.getElementById("exam-workspace").classList.add("hidden");
     const res = document.getElementById("exam-result");
     res.classList.remove("hidden");
 
+    const sheetStatusText = SHEET_WEBHOOK_URL
+      ? "⏳ Đang gửi kết quả về Google Sheet..."
+      : "ℹ️ Chưa gắn URL Google Sheet (có thể copy phiếu kết quả bên cạnh)";
+
     let html = `
       <div class="result-banner">
         <div>
           <span class="hero-tag">${examSession.exam.title.toUpperCase()}</span>
-          <div class="score-big">${total7} / 7,00 điểm (Phần TN)</div>
+          <div class="score-big">${total7.toFixed(2)} / 7,00 điểm (Phần TN)</div>
           <p class="muted-sm">Phần I: <strong>${p1Score.toFixed(2)}/3,0</strong> · Phần II: <strong>${p2Score.toFixed(2)}/2,0</strong> · Phần III: <strong>${p3Score.toFixed(2)}/2,0</strong> (+ 3,0đ Phần IV Tự luận)</p>
+          <div class="monitor-pills">
+            <span class="monitor-pill">👤 ${esc(stu.name)} · Lớp ${esc(stu.className)}</span>
+            <span class="monitor-pill">⏱️ Thời gian làm: ${formatDuration(elapsedSeconds)}</span>
+            <span class="monitor-pill">👀 Rời tab: ${examSession.tabSwitches} lần</span>
+          </div>
+          <p id="sheet-sync-status" class="muted-sm" style="margin-top:8px;">${sheetStatusText}</p>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button id="btn-retake" class="btn-amber">Làm lại đề này</button>
+          <button id="btn-copy-slip" class="btn-amber">📋 Copy phiếu kết quả</button>
+          <button id="btn-retake" class="btn-white-outline">Làm lại</button>
           <button id="btn-other" class="btn-white-outline">Chọn đề khác</button>
         </div>
       </div>
@@ -867,11 +976,30 @@ window.TOAN10_DATA = {"guideTopics": [{"title": "1. Mệnh đề & Tập hợp",
       </div>`;
 
     res.innerHTML = html;
+    document.getElementById("btn-copy-slip").addEventListener("click", () => {
+      const text = `[TOÁN 10] ${stu.name} (${stu.className}) | ${examSession.exam.title} | Điểm TN: ${total7.toFixed(2)}/7.00 (P1:${p1Score.toFixed(2)}, P2:${p2Score.toFixed(2)}, P3:${p3Score.toFixed(2)}) | Làm trong: ${formatDuration(elapsedSeconds)} | Rời tab: ${examSession.tabSwitches} lần`;
+      if (navigator.clipboard) navigator.clipboard.writeText(text);
+      document.getElementById("btn-copy-slip").textContent = "✓ Đã copy phiếu";
+    });
     document.getElementById("btn-retake").addEventListener("click", () => startExam(examSession.exam.id));
     document.getElementById("btn-other").addEventListener("click", () => {
       res.classList.add("hidden");
       document.getElementById("exam-intro").classList.remove("hidden");
     });
+    if (SHEET_WEBHOOK_URL) {
+      fetch(SHEET_WEBHOOK_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      }).then(() => {
+        const st = document.getElementById("sheet-sync-status");
+        if (st) st.textContent = "✓ Đã gửi kết quả tự động về Google Sheet của Thầy/Cô!";
+      }).catch(() => {
+        const st = document.getElementById("sheet-sync-status");
+        if (st) st.textContent = "⚠️ Gửi Google Sheet thất bại — hãy bấm Copy phiếu kết quả.";
+      });
+    }
     renderMath(res);
   }
 
@@ -911,6 +1039,7 @@ window.TOAN10_DATA = {"guideTopics": [{"title": "1. Mệnh đề & Tập hợp",
   });
 
   window.addEventListener("load", () => {
+    loadStudentInfo();
     updateHeaderStats();
     renderHome();
     renderGuide();
