@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vịt Ôn Thi · Toán 10 (KNTT · Cánh Diều · Chân Trời Sáng Tạo)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <link rel="stylesheet" href="styles.css?v=1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#" class="brand" id="brand-home">
+        <div class="duck-avatar" aria-hidden="true">🐥</div>
+        <div>
+          <div class="brand-title">VỊT ÔN THI · <span class="brand-accent">TOÁN 10</span></div>
+          <p class="brand-sub">Kết Nối Tri Thức · Cánh Diều · Chân Trời Sáng Tạo</p>
+        </div>
+      </a>
+
+      <div class="search-box">
+        <span aria-hidden="true">🔍</span>
+        <input id="global-search" type="search" placeholder="Tìm bài tập SBT, công thức, chuyên đề..." aria-label="Tìm kiếm bài tập Toán 10" />
+      </div>
+
+      <div class="header-badges">
+        <div class="stat-pill streak-pill"><span>🔥</span><strong id="hdr-correct">0</strong> Đúng</div>
+        <div class="stat-pill coin-pill"><span>🪙</span><strong id="hdr-xp">0</strong> XP</div>
+      </div>
+    </div>
+
+    <nav class="subnav" role="tablist" aria-label="Điều hướng Toán 10">
+      <div class="subnav-inner">
+        <button class="nav-btn active" data-tab="home" role="tab" aria-selected="true">🏠 Trang chủ &amp; Đề 7991</button>
+        <button class="nav-btn" data-tab="guide" role="tab" aria-selected="false">📖 Lý Thuyết 8 Chương</button>
+        <button class="nav-btn" data-tab="practice" role="tab" aria-selected="false">⚡ Bài Tập SBT 3 Sách</button>
+        <button class="nav-btn" data-tab="exam" role="tab" aria-selected="false">⏱️ Thi Thử 90' (CV 7991)</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="page-wrap">
+    <!-- TAB 1: HOME -->
+    <section id="tab-home" class="tab-panel active">
+      <div class="dashboard-grid">
+        <div class="main-col">
+          <div class="hero-banner">
+            <div class="hero-copy">
+              <span class="hero-tag">CHƯƠNG TRÌNH GDPT 2018 · CÔNG VĂN 7991</span>
+              <h1>Chinh Phục Toán 10 —<br />Đủ 3 Bộ Sách &amp; Chuẩn Đề Mới!</h1>
+              <p class="hero-desc">
+                Tổng hợp lý thuyết, bài tập SBT (<strong>KNTT · Cánh Diều · CTST</strong>) &amp; đề thi thử 4 phần chuẩn Bộ GD&amp;ĐT (<strong>12 TN + 2 Đúng/Sai + 4 TLN + 3 Tự luận</strong>).
+              </p>
+              <div class="hero-actions">
+                <button id="btn-hero-exam" class="btn-amber">Làm Đề Thi Thử 90' →</button>
+                <button id="btn-hero-sbt" class="btn-white-outline">Luyện Bài Tập SBT</button>
+              </div>
+            </div>
+            <div class="hero-mascot" aria-hidden="true">
+              <svg viewBox="0 0 180 160" class="duck-svg">
+                <circle cx="90" cy="84" r="64" fill="#fef3c7" opacity="0.7"/>
+                <ellipse cx="90" cy="96" rx="34" ry="28" fill="#ffffff" stroke="#92400e" stroke-width="2.5"/>
+                <circle cx="90" cy="58" r="26" fill="#ffffff" stroke="#92400e" stroke-width="2.5"/>
+                <circle cx="81" cy="56" r="3.2" fill="#1e293b"/>
+                <circle cx="99" cy="56" r="3.2" fill="#1e293b"/>
+                <ellipse cx="90" cy="64" rx="9" ry="5" fill="#fb923c" stroke="#9a3412" stroke-width="2"/>
+                <rect x="26" y="114" width="128" height="32" rx="10" fill="#fde68a" stroke="#d97706" stroke-width="2.5"/>
+                <text x="90" y="135" text-anchor="middle" font-size="13" font-weight="800" fill="#92400e">TOÁN 10 · 10Đ</text>
+              </svg>
+            </div>
+          </div>
+
+          <!-- 3 BỘ SÁCH -->
+          <div class="section-head">
+            <h3>📚 Lọc nhanh theo Bộ Sách Giáo Khoa</h3>
+            <span class="muted-sm">Bấm vào bộ sách để luyện bài tập SBT tương ứng</span>
+          </div>
+          <div class="books-grid" id="home-books-grid"></div>
+
+          <!-- 6 ĐỀ THI CHUẨN 7991 -->
+          <div class="section-head" style="margin-top:24px;">
+            <h3>📝 Bộ Đề Thi Thử Chuẩn Công Văn 7991 (90 phút)</h3>
+          </div>
+          <div id="home-exams-grid" class="exams-cards-grid"></div>
+        </div>
+
+        <!-- SIDEBAR -->
+        <aside class="side-col">
+          <div class="side-card">
+            <div class="side-card-title">📋 CẤU TRÚC ĐỀ CHUẨN CV 7991</div>
+            <div class="struct-list">
+              <div class="struct-row"><span>Phần I · TN 4 lựa chọn</span><strong>12 câu (3,0đ)</strong></div>
+              <div class="struct-row"><span>Phần II · Đúng / Sai</span><strong>2 câu × 4 ý (2,0đ)</strong></div>
+              <div class="struct-row"><span>Phần III · Trả lời ngắn</span><strong>4 câu (2,0đ)</strong></div>
+              <div class="struct-row"><span>Phần IV · Tự luận</span><strong>3 câu (3,0đ)</strong></div>
+              <div class="struct-note">Thang điểm Phần II: Đúng 1 ý = 0,1đ · 2 ý = 0,25đ · 3 ý = 0,5đ · 4 ý = 1,0đ.</div>
+            </div>
+          </div>
+
+          <div class="side-card">
+            <div class="side-card-title">☕ PHÒNG TỰ HỌC POMODORO</div>
+            <div class="pomo-banner">
+              <div class="pomo-timer" id="pomo-display">25:00</div>
+              <div class="pomo-status" id="pomo-status">25 phút tập trung giải Toán</div>
+            </div>
+            <div class="pomo-controls">
+              <button id="btn-pomo-toggle" class="btn-amber btn-full">Bắt đầu 25'</button>
+              <button id="btn-pomo-reset" class="btn-soft">Đặt lại</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: LÝ THUYẾT -->
+    <section id="tab-guide" class="tab-panel">
+      <div class="panel-topbar">
+        <div>
+          <h2>Lý Thuyết &amp; Công Thức Trọng Tâm Toán 10</h2>
+          <p class="muted-sm">Đối chiếu đầy đủ 8 chuyên đề cốt lõi của cả 3 bộ sách KNTT · Cánh Diều · Chân Trời Sáng Tạo.</p>
+        </div>
+      </div>
+      <div id="guide-content" class="guide-grid"></div>
+    </section>
+
+    <!-- TAB 3: BÀI TẬP SBT -->
+    <section id="tab-practice" class="tab-panel">
+      <div class="panel-topbar">
+        <div>
+          <h2>Kho Bài Tập SBT 3 Bộ Sách</h2>
+          <p class="muted-sm">Hỗ trợ đủ 4 dạng: Trắc nghiệm, Đúng/Sai, Trả lời ngắn và Tự luận có lời giải chi tiết.</p>
+        </div>
+        <button id="btn-reset-progress" class="btn-soft btn-sm">Xóa tiến độ</button>
+      </div>
+      <div class="filter-group">
+        <div id="book-filters" class="pill-filter-row" style="margin-bottom:10px;"></div>
+        <div id="topic-filters" class="pill-filter-row" style="margin-bottom:14px;"></div>
+      </div>
+      <div id="practice-list" class="question-stack"></div>
+    </section>
+
+    <!-- TAB 4: THI THỬ 90' -->
+    <section id="tab-exam" class="tab-panel">
+      <div id="exam-intro" class="exam-intro-card">
+        <span class="hero-tag">CHUẨN CÔNG VĂN 7991/BGDĐT-GDTrH</span>
+        <h2>Phòng Thi Thử Toán 10 (90 Phút)</h2>
+        <p class="muted-sm">Tự động chấm điểm Phần I, II, III (<strong>7,0 điểm</strong>) theo đúng quy tắc Bộ GD&amp;ĐT + hiển thị lời giải chi tiết Phần IV Tự luận (<strong>3,0 điểm</strong>).</p>
+        <div id="exam-selector-grid" class="exams-cards-grid" style="margin-top:20px;text-align:left;"></div>
+      </div>
+
+      <div id="exam-workspace" class="exam-workspace hidden">
+        <div class="exam-sticky-bar">
+          <div class="timer-box">
+            <span>⏱️ Thời gian còn lại:</span>
+            <strong id="exam-timer" class="timer-value">90:00</strong>
+          </div>
+          <div class="exam-progress-text" id="exam-progress-text">Đã làm: 0/18 câu TN</div>
+          <button id="btn-submit-exam" class="btn-amber">Nộp bài &amp; Chấm điểm</button>
+        </div>
+        <div id="exam-questions-container" class="question-stack"></div>
+      </div>
+
+      <div id="exam-result" class="exam-result hidden"></div>
+    </section>
+  </main>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script src="questions.js?v=1"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>
