@@ -3,14 +3,6 @@
   const STORAGE_KEY = "vit_toan10_progress_v1";
   const DATA = window.TOAN10_DATA || {};
 
-  const BOOKS = [
-    { id: "all", name: "Tất cả 3 bộ sách", bg: "#fef3c7", color: "#92400e", desc: "Tổng hợp KNTT, Cánh Diều & CTST" },
-    { id: "KNTT", name: "Kết nối tri thức", bg: "#dbeafe", color: "#1e40af", desc: "SGK & SBT Kết nối tri thức" },
-    { id: "Cánh Diều", name: "Cánh Diều", bg: "#fce7f3", color: "#9d174d", desc: "SGK & SBT Cánh Diều" },
-    { id: "CTST", name: "Chân trời sáng tạo", bg: "#dcfce7", color: "#166534", desc: "SGK & SBT Chân trời sáng tạo" }
-  ];
-
-  let activeBook = "all";
   let activeTopic = "all";
   let searchQuery = "";
   let progress = loadProgress();
@@ -109,20 +101,22 @@
   }
 
   function renderHome() {
-    const booksBox = document.getElementById("home-books-grid");
-    booksBox.innerHTML = BOOKS.slice(1).map((b) => {
-      const cnt = ALL_ITEMS.filter((q) => q.book === b.id).length;
+    const tMap = new Map();
+    ALL_ITEMS.forEach((q) => { if (!tMap.has(q.topic)) tMap.set(q.topic, q.topicLabel); });
+    const topicsBox = document.getElementById("home-topics-grid");
+    topicsBox.innerHTML = Array.from(tMap.entries()).map(([slug, label], i) => {
+      const cnt = ALL_ITEMS.filter((q) => q.topic === slug).length;
       return `
-      <button class="book-card" data-book="${b.id}">
-        <span class="book-badge" style="background:${b.bg};color:${b.color}">${b.id}</span>
-        <h4>${b.name}</h4>
-        <p class="muted-sm">${cnt} bài tập SBT &amp; chuẩn 7991</p>
+      <button class="book-card" data-home-topic="${slug}">
+        <span class="book-badge" style="background:#fef3c7;color:#92400e">Chuyên đề ${i + 1}</span>
+        <h4>${label}</h4>
+        <p class="muted-sm">${cnt} bài tập luyện tập</p>
       </button>`;
     }).join("");
 
-    booksBox.querySelectorAll(".book-card").forEach((btn) => {
+    topicsBox.querySelectorAll("[data-home-topic]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        activeBook = btn.dataset.book;
+        activeTopic = btn.dataset.homeTopic;
         switchTab("practice");
         renderPractice();
       });
@@ -133,7 +127,7 @@
       box.innerHTML = (DATA.exams || []).map((ex) => `
         <article class="exam-card">
           <div>
-            <span class="badge-chip">Công văn 7991</span>
+            <span class="badge-chip">Đề thi thử 90'</span>
             <h4>${ex.title}</h4>
             <p class="muted-sm">${ex.subtitle}</p>
           </div>
@@ -163,20 +157,9 @@
   }
 
   function renderPractice() {
-    const bookBar = document.getElementById("book-filters");
-    bookBar.innerHTML = BOOKS.map((b) => `
-      <button class="filter-chip ${activeBook === b.id ? "active" : ""}" data-bf="${b.id}">${b.name}</button>
-    `).join("");
-    bookBar.querySelectorAll(".filter-chip").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        activeBook = btn.dataset.bf;
-        renderPractice();
-      });
-    });
-
     const topicMap = new Map();
     ALL_ITEMS.forEach((q) => { if (!topicMap.has(q.topic)) topicMap.set(q.topic, q.topicLabel); });
-    const topics = [["all", "Tất cả dạng"], ["__tf__", "Đúng / Sai"], ["__short__", "Trả lời ngắn"], ["__essay__", "Tự luận SBT"], ...Array.from(topicMap.entries())];
+    const topics = [["all", "Tất cả dạng"], ["__tf__", "Đúng / Sai"], ["__short__", "Trả lời ngắn"], ["__essay__", "Tự luận"], ...Array.from(topicMap.entries())];
     const topicBar = document.getElementById("topic-filters");
     topicBar.innerHTML = topics.map(([slug, label]) => `
       <button class="filter-chip ${activeTopic === slug ? "active" : ""}" data-tf="${slug}">${label}</button>
@@ -190,14 +173,13 @@
 
     const ql = searchQuery.trim().toLowerCase();
     const filtered = ALL_ITEMS.filter((q) => {
-      const okB = activeBook === "all" || q.book === activeBook;
       const okT =
         activeTopic === "all" ||
         (activeTopic === "__tf__" ? q.type === "tf" :
          activeTopic === "__short__" ? q.type === "short" :
          activeTopic === "__essay__" ? q.type === "essay" : q.topic === activeTopic);
       const okS = !ql || q.stem.toLowerCase().includes(ql) || q.topicLabel.toLowerCase().includes(ql);
-      return okB && okT && okS;
+      return okT && okS;
     });
 
     const list = document.getElementById("practice-list");
@@ -250,8 +232,8 @@
       return `
       <article class="q-card">
         <div class="q-meta">
-          <span class="q-tag">${q.book} · ${q.topicLabel} · ${q.difficulty}</span>
-          <span class="q-source">Bài ${idx + 1} · ${q.source}</span>
+          <span class="q-tag">${q.topicLabel} · ${q.difficulty}</span>
+          <span class="q-source">Bài ${idx + 1}</span>
         </div>
         <div class="q-stem">${q.stem}</div>
         ${body}
@@ -371,7 +353,7 @@
     let html = `<div class="part-banner">PHẦN I. TRẮC NGHIỆM NHIỀU LỰA CHỌN (12 câu × 0,25đ = 3,0 điểm)</div>`;
     html += examSession.mcqs.map((q, idx) => `
       <article class="q-card" id="ex-m-${idx}">
-        <div class="q-meta"><span class="q-tag">Câu ${idx + 1}/12 · ${q.book}</span><span class="q-source">${q.topicLabel}</span></div>
+        <div class="q-meta"><span class="q-tag">Câu ${idx + 1}/12</span><span class="q-source">${q.topicLabel}</span></div>
         <div class="q-stem">${q.stem}</div>
         <div class="options-grid">
           ${q.shuffledOptions.map((opt, oIdx) => `
@@ -384,7 +366,7 @@
     html += `<div class="part-banner">PHẦN II. TRẮC NGHIỆM ĐÚNG – SAI (2 câu × 4 ý = 2,0 điểm)</div>`;
     html += examSession.tfs.map((q, idx) => `
       <article class="q-card">
-        <div class="q-meta"><span class="q-tag">Câu ${idx + 1} (Đúng/Sai) · ${q.book}</span><span class="q-source">${q.topicLabel}</span></div>
+        <div class="q-meta"><span class="q-tag">Câu ${idx + 1} (Đúng/Sai)</span><span class="q-source">${q.topicLabel}</span></div>
         <div class="q-stem">${q.stem}</div>
         <div class="tf-list">
           ${q.statements.map((st, sIdx) => `
@@ -401,7 +383,7 @@
     html += `<div class="part-banner">PHẦN III. TRẢ LỜI NGẮN (4 câu × 0,5đ = 2,0 điểm)</div>`;
     html += examSession.sas.map((q, idx) => `
       <article class="q-card">
-        <div class="q-meta"><span class="q-tag">Câu ${idx + 1} (Trả lời ngắn) · ${q.book}</span><span class="q-source">${q.topicLabel}</span></div>
+        <div class="q-meta"><span class="q-tag">Câu ${idx + 1} (Trả lời ngắn)</span><span class="q-source">${q.topicLabel}</span></div>
         <div class="q-stem">${q.stem}</div>
         <div class="sa-box">
           <input type="text" class="sa-input" data-ex-sa="${idx}" placeholder="Nhập đáp số cuối cùng..." />
@@ -411,7 +393,7 @@
     html += `<div class="part-banner">PHẦN IV. TỰ LUẬN (3 câu = 3,0 điểm — Tự làm ra giấy &amp; đối chiếu lời giải khi nộp bài)</div>`;
     html += examSession.essays.map((q, idx) => `
       <article class="q-card">
-        <div class="q-meta"><span class="q-tag">Bài ${idx + 1} (Tự luận 1,0đ) · ${q.book}</span><span class="q-source">${q.topicLabel}</span></div>
+        <div class="q-meta"><span class="q-tag">Bài ${idx + 1} (Tự luận 1,0đ)</span><span class="q-source">${q.topicLabel}</span></div>
         <div class="q-stem">${q.stem}</div>
       </article>`).join("");
 
