@@ -159,6 +159,56 @@
     renderMath(box);
   }
 
+  let allLoaded = false;
+  let lastSyncedPracticeDone = 0;
+
+  function ensureStudentForPractice() {
+    let stu = getStudentInfo();
+    if (stu.name && stu.className) return stu;
+    const n = prompt("Nhập Họ và tên học sinh để lưu tiến độ tự động:", "");
+    const c = n ? prompt("Nhập Lớp (VD: 10A1):", "") : "";
+    if (n && c) {
+      stu = { name: n.trim(), className: c.trim() };
+      localStorage.setItem(STUDENT_KEY, JSON.stringify(stu));
+      if (document.getElementById("stu-name")) document.getElementById("stu-name").value = stu.name;
+      if (document.getElementById("stu-class")) document.getElementById("stu-class").value = stu.className;
+      return stu;
+    }
+    return null;
+  }
+
+  function buildPracticePayload(stu) {
+    const entries = Object.values(progress);
+    const done = entries.length;
+    const correct = entries.filter((e) => e.isCorrect).length;
+    return {
+      kind: "Luyện bài tập",
+      name: stu.name,
+      className: stu.className,
+      examTitle: activeTopic === "all" ? "Tất cả chuyên đề" : activeTopic,
+      resultText: `${correct}/${done} câu đúng (${done ? Math.round((correct / done) * 100) : 0}%)`,
+      detailText: `Tổng đã làm: ${done}/${ALL_ITEMS.length} bài`,
+      elapsedSeconds: 0,
+      tabSwitches: 0
+    };
+  }
+
+  function maybeAutoSyncPractice(forceBeacon = false) {
+    if (!SHEET_WEBHOOK_URL) return;
+    const stu = getStudentInfo();
+    if (!stu.name || !stu.className) return;
+    const done = Object.keys(progress).length;
+    if (done <= lastSyncedPracticeDone) return;
+    if (!forceBeacon && done - lastSyncedPracticeDone < 5) return;
+    const payload = buildPracticePayload(stu);
+    lastSyncedPracticeDone = done;
+    if (forceBeacon && navigator.sendBeacon) {
+      navigator.sendBeacon(SHEET_WEBHOOK_URL, new Blob([JSON.stringify(payload)], { type: "text/plain;charset=utf-8" }));
+    } else {
+      postToSheet(payload);
+    }
+  }
+
   function renderPractice() {
     const topicMap = new Map();
     ALL_ITEMS.forEach((q) => { if (!topicMap.has(q.topic)) topicMap.set(q.topic, q.topicLabel); });
@@ -247,11 +297,13 @@
     // Bind events
     list.querySelectorAll("[data-oidx]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        ensureStudentForPractice();
         const q = prepareMcq(BY_ID.get(btn.dataset.qid), true);
         const oIdx = Number(btn.dataset.oidx);
         progress[q.id] = { chosenIdx: oIdx, isCorrect: oIdx === q.correctShuffledIdx };
         saveProgress();
         updateHeaderStats();
+        maybeAutoSyncPractice(false);
         renderPractice();
       });
     });
@@ -270,6 +322,7 @@
     });
     list.querySelectorAll("[data-tf-submit]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        ensureStudentForPractice();
         const qid = btn.dataset.tfSubmit;
         const q = BY_ID.get(qid);
         const ans = tfTemp[qid] || {};
@@ -277,6 +330,7 @@
         progress[qid] = { tfAns: ans, isCorrect: allRight };
         saveProgress();
         updateHeaderStats();
+        maybeAutoSyncPractice(false);
         renderPractice();
       });
     });
@@ -286,10 +340,12 @@
         const qid = btn.dataset.saBtn;
         const inp = list.querySelector(`[data-sa-inp="${qid}"]`);
         if (!inp || !inp.value.trim()) return;
+        ensureStudentForPractice();
         const q = BY_ID.get(qid);
         progress[qid] = { textVal: inp.value.trim(), isCorrect: isShortCorrect(q, inp.value) };
         saveProgress();
         updateHeaderStats();
+        maybeAutoSyncPractice(false);
         renderPractice();
       });
     });
@@ -541,10 +597,12 @@
   }
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden" && examSession && !examSession.submitted) {
-      examSession.tabSwitches += 1;
+    if (document.visibilityState === "hidden") {
+      if (examSession && !examSession.submitted) examSession.tabSwitches += 1;
+      maybeAutoSyncPractice(true);
     }
   });
+  window.addEventListener("pagehide", () => maybeAutoSyncPractice(true));
 
   function formatDuration(sec) {
     const m = Math.floor(sec / 60);
