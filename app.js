@@ -312,6 +312,61 @@
     renderPractice();
   });
 
+  function postToSheet(payload) {
+    if (!SHEET_WEBHOOK_URL) return Promise.resolve(false);
+    return fetch(SHEET_WEBHOOK_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    }).then(() => true).catch(() => false);
+  }
+
+  document.getElementById("btn-submit-practice").addEventListener("click", () => {
+    const entries = Object.values(progress);
+    const done = entries.length;
+    const correct = entries.filter((e) => e.isCorrect).length;
+    const msgEl = document.getElementById("practice-sync-msg");
+    if (done === 0) {
+      msgEl.textContent = "⚠️ Bạn chưa làm câu nào trong Kho Bài Tập.";
+      msgEl.classList.remove("hidden");
+      return;
+    }
+    let stu = getStudentInfo();
+    if (!stu.name || !stu.className) {
+      const n = prompt("Nhập Họ và tên học sinh để nộp tiến độ:", stu.name || "");
+      const c = n ? prompt("Nhập Lớp (VD: 10A1):", stu.className || "") : "";
+      if (!n || !c) return;
+      stu = { name: n.trim(), className: c.trim() };
+      localStorage.setItem(STUDENT_KEY, JSON.stringify(stu));
+      if (document.getElementById("stu-name")) document.getElementById("stu-name").value = stu.name;
+      if (document.getElementById("stu-class")) document.getElementById("stu-class").value = stu.className;
+    }
+    const payload = {
+      kind: "Luyện bài tập",
+      name: stu.name,
+      className: stu.className,
+      examTitle: activeTopic === "all" ? "Tất cả chuyên đề" : activeTopic,
+      resultText: `${correct}/${done} câu đúng (${Math.round((correct / done) * 100)}%)`,
+      detailText: `Tổng đã làm: ${done}/${ALL_ITEMS.length} bài`,
+      elapsedSeconds: 0,
+      tabSwitches: 0
+    };
+    const slip = `[BÀI TẬP TOÁN 10] ${stu.name} (${stu.className}) | Đúng ${correct}/${done} câu (${Math.round((correct / done) * 100)}%)`;
+    if (navigator.clipboard) navigator.clipboard.writeText(slip);
+    msgEl.classList.remove("hidden");
+    if (SHEET_WEBHOOK_URL) {
+      msgEl.textContent = "⏳ Đang gửi tiến độ bài tập về Google Sheet...";
+      postToSheet(payload).then((ok) => {
+        msgEl.textContent = ok
+          ? `✓ Đã gửi tiến độ (${correct}/${done} câu đúng) về Google Sheet của Thầy/Cô!`
+          : "⚠️ Gửi thất bại — đã copy phiếu bài tập vào clipboard.";
+      });
+    } else {
+      msgEl.textContent = `✓ Đã copy phiếu luyện tập (${correct}/${done} câu đúng). Gắn SHEET_WEBHOOK_URL để tự gửi về Sheet.`;
+    }
+  });
+
   function getStudentInfo() {
     const nameEl = document.getElementById("stu-name");
     const clsEl = document.getElementById("stu-class");
@@ -515,9 +570,12 @@
     const stu = examSession.student || { name: "Ẩn danh", className: "-" };
 
     const payload = {
+      kind: "Thi thử",
       name: stu.name,
       className: stu.className,
       examTitle: examSession.exam.title,
+      resultText: `${total7.toFixed(2)} / 7,00`,
+      detailText: `P1:${p1Score.toFixed(2)} | P2:${p2Score.toFixed(2)} | P3:${p3Score.toFixed(2)}`,
       total7,
       p1: Number(p1Score.toFixed(2)),
       p2: Number(p2Score.toFixed(2)),
@@ -629,17 +687,9 @@
       document.getElementById("exam-intro").classList.remove("hidden");
     });
     if (SHEET_WEBHOOK_URL) {
-      fetch(SHEET_WEBHOOK_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      }).then(() => {
+      postToSheet(payload).then((ok) => {
         const st = document.getElementById("sheet-sync-status");
-        if (st) st.textContent = "✓ Đã gửi kết quả tự động về Google Sheet của Thầy/Cô!";
-      }).catch(() => {
-        const st = document.getElementById("sheet-sync-status");
-        if (st) st.textContent = "⚠️ Gửi Google Sheet thất bại — hãy bấm Copy phiếu kết quả.";
+        if (st) st.textContent = ok ? "✓ Đã gửi kết quả tự động về Google Sheet của Thầy/Cô!" : "⚠️ Gửi Google Sheet thất bại — hãy bấm Copy phiếu kết quả.";
       });
     }
     renderMath(res);
